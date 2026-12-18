@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="app.css?v=22">
+<link rel="stylesheet" href="app.css?v=23">
 </head>
 <body data-mode="admin">
 <header>
@@ -25,6 +25,7 @@
     <span class="spacer"></span>
     <a class="btn switch" href="./">Switch to sales</a>
     <button type="button" id="reloadbtn" class="reload" title="Reload the app and get the latest version">↻ Reload</button>
+    <span class="appver" id="appver" title="The version of the app running right now"></span>
     <span class="status" id="sync"></span>
     <button id="export" title="Download the whole inventory as a CSV backup">Export CSV</button>
     <label class="btn" title="Set each listed card's quantity to the file's value">Import CSV…<input type="file" id="importfile" accept=".csv,text/csv" hidden></label>
@@ -47,10 +48,14 @@
 
   <section id="v-stock" hidden>
     <div class="row">
-      <input type="search" id="sq" class="big" placeholder="Filter what's in stock, e.g. vic riva" autocomplete="off">
+      <input type="search" id="sq" class="big" placeholder="Filter what's in stock: a name, or filters like set:trk  c:wu  mv&lt;=4  f:modern" autocomplete="off">
+      <select id="sortby" aria-label="Sort by"></select>
+      <button type="button" id="sortdir" title="Switch the sort direction"></button>
       <span class="muted" id="stockcount"></span>
     </div>
     <p class="note" id="stocknote"></p>
+    <p class="note" style="margin-top:-4px"><a href="#" class="tipsbtn">Search tips</a></p>
+    <div class="tips" hidden></div>
     <div class="grid" id="stockgrid"></div>
   </section>
 
@@ -93,7 +98,8 @@
 
 <script src="config.js"></script>
 <script src="boxes.js?v=17"></script>
-<script src="app.js?v=35"></script>
+<script src="search.js?v=1"></script>
+<script src="app.js?v=36"></script>
 <script src="account.js?v=18"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
 </body>

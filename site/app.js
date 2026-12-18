@@ -61,6 +61,26 @@ async function api(action, data) {
 
 // Reload button (the installed app has no browser reload): re-fetch the page from the server first so a fresh version is used.
 { const rb = document.getElementById('reloadbtn'); if (rb) rb.addEventListener('click', () => { rb.disabled = true; rb.textContent = 'Reloading…'; fetch(location.pathname, { cache: 'reload' }).catch(() => {}).finally(() => location.reload()); }); }
+// Version label: the number in "app.js?v=N" of the page that is running. Every so often (and when you come back to the tab) the
+// server's page is checked; if it names a newer number the label turns red and says to press Reload.
+{
+  const el = document.getElementById('appver');
+  const verOf = t => { const m = /app\.js\?v=(\d+)/.exec(t || ''); return m ? m[1] : ''; };
+  const cur = verOf([...document.scripts].map(s => s.getAttribute('src') || '').join(' ')) || '?';
+  let lastCheck = 0;
+  const check = async () => {
+    if (!el) return;
+    if (Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+      const live = verOf(await r.text());
+      if (live && live !== cur) { el.textContent = `v${cur} · newer v${live} is ready, press Reload`; el.classList.add('stale'); }
+      else { el.textContent = `v${cur}`; el.classList.remove('stale'); }
+    } catch (e) { el.textContent = `v${cur}`; }
+  };
+  if (el) { el.textContent = `v${cur}`; check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); }); setInterval(check, 10 * 60 * 1000); }
+}
 function setSync(text, bad) { const el = $('#sync'); el.textContent = text; el.classList.toggle('bad', !!bad); }
 
 async function loadInventory() {
@@ -120,16 +140,58 @@ const qtyOf = key => (S.inv.get(key) || {}).qty || 0;
 // Every word typed must appear somewhere in the card name, in any order, ignoring capitals,
 // accents and punctuation: "vic riva", "RIVALRY" and "rivalry vic" all find Vicious Rivalry.
 function nameOf(e) { let n = S.normName.get(e.name); if (n === undefined) { n = norm(e.name); S.normName.set(e.name, n); } return n; }
+// Plain words search by name as above. Text with Scryfall-style filters (set:trk, c:wu, mv<=4, f:modern, t:, o:, r:, is:foil,
+// quotes, -, or, parentheses) is handled by search.js using cards.json (loaded the first time it's needed). The list is then
+// sorted by the chosen order (Name, Set, Color, Mana value, Price, Copies in stock; either direction).
+const SORT = { by: ls.get('sortby') || 'name', dir: ls.get('sortdir') === '-1' ? -1 : 1 };
+let cardsLoading = null;
+function ensureCards() {
+  if (window.SQ && SQ.ready) return Promise.resolve();
+  if (S.cardsErr && Date.now() - (S.cardsErrAt || 0) < 60000) return Promise.resolve();   // failed a moment ago: try again in a minute
+  if (!cardsLoading) cardsLoading = (async () => {
+    try {
+      const r = await fetch('cards.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+      SQ.setData(await r.json());
+      S.cardsErr = '';
+    } catch (e) { S.cardsErr = e.message; S.cardsErrAt = Date.now(); cardsLoading = null; }
+    renderAll();
+  })();
+  return cardsLoading;
+}
 function inStockMatching(q) {
-  const toks = words(q);
-  const list = [];
-  for (const e of S.inv.values()) {
-    if (e.qty <= 0) continue;
-    if (toks.length) { const n = nameOf(e); if (!toks.every(t => n.includes(t))) continue; }
-    list.push(e);
+  S.qinfo = null;
+  const cq = window.SQ ? SQ.compile(q) : null;
+  let list = [];
+  if (cq && cq.syntax) {
+    if (cq.needsData && !SQ.ready) {
+      ensureCards();
+      S.qinfo = S.cardsErr ? { err: 'Card data (cards.json) could not be loaded (' + S.cardsErr + '), so color, mana value, type and similar filters are unavailable.' } : { loading: true };
+      return [];
+    }
+    for (const e of S.inv.values()) if (e.qty > 0 && cq.test(e)) list.push(e);
+    if (cq.ignored.length) S.qinfo = { ignored: cq.ignored };
+  } else {
+    const toks = words(q);
+    for (const e of S.inv.values()) {
+      if (e.qty <= 0) continue;
+      if (toks.length) { const n = nameOf(e); if (!toks.every(t => n.includes(t))) continue; }
+      list.push(e);
+    }
+    if (cq && cq.ignored.length && !list.length) S.qinfo = { ignored: cq.ignored };
   }
-  list.sort((a, b) => a.name.localeCompare(b.name) || a.setName.localeCompare(b.setName) || a.key.localeCompare(b.key));
+  if (window.SQ) {
+    if (['set', 'color', 'mv'].includes(SORT.by) && !SQ.ready) ensureCards();   // the list re-sorts itself once the card data arrives
+    list.sort(SQ.sorter(SORT.by, SORT.dir));
+  } else list.sort((a, b) => a.name.localeCompare(b.name) || a.setName.localeCompare(b.setName) || a.key.localeCompare(b.key));
   return list;
+}
+// Note text for the lines under the search box (loading / unknown filters).
+function queryNote() {
+  const i = S.qinfo; if (!i) return '';
+  if (i.loading) return 'Loading card data for that search…';
+  if (i.err) return i.err;
+  if (i.ignored) return ' Not understood (ignored): ' + i.ignored.join(', ') + '. See Search tips.';
+  return '';
 }
 const stockTile = e => ({ key: e.key, meta: metaFromStock(e), finish: e.key.split('|')[1] });
 
@@ -369,9 +431,10 @@ function renderSell() {
   const list = inStockMatching(q);
   renderGrid(grid, list.slice(0, SHOW_MAX).map(stockTile));
   const cards = list.reduce((n, e) => n + e.qty, 0);
-  if (!list.length) note.textContent = q ? `Nothing in stock matches "${q}".` : 'Nothing in stock yet.';
+  if (S.qinfo && (S.qinfo.loading || S.qinfo.err)) note.textContent = queryNote();
+  else if (!list.length) note.textContent = (q ? `Nothing in stock matches "${q}".` : 'Nothing in stock yet.') + queryNote();
   else note.textContent = `${q ? 'Matching' : 'In stock'}: ${list.length.toLocaleString()} version${list.length === 1 ? '' : 's'}, ${cards.toLocaleString()} card${cards === 1 ? '' : 's'}.` +
-    (list.length > SHOW_MAX ? ` Showing the first ${SHOW_MAX}. Type more of the name to narrow it down.` : '');
+    (list.length > SHOW_MAX ? ` Showing the first ${SHOW_MAX}. Type more of the name or add a filter to narrow it down.` : '') + queryNote();
 }
 
 /* ---------- cart ---------- */
@@ -602,7 +665,7 @@ function updateStockCount() {
 function renderStock() {
   const list = inStockMatching($('#sq').value);
   updateStockCount();
-  $('#stocknote').textContent = !S.loaded ? 'Loading inventory…' : list.length ? (list.length > 300 ? 'Showing the first 300. Use the filter to narrow down.' : '') : ($('#sq').value ? 'Nothing in stock matches that filter.' : 'Nothing in stock yet. Use Add stock to search a card and press +.');
+  $('#stocknote').textContent = !S.loaded ? 'Loading inventory…' : (S.qinfo && (S.qinfo.loading || S.qinfo.err)) ? queryNote() : list.length ? (list.length > 300 ? 'Showing the first 300. Use the filter to narrow down.' : '') + queryNote() : ($('#sq').value ? 'Nothing in stock matches that filter.' : 'Nothing in stock yet. Use Add stock to search a card and press +.') + queryNote();
   renderGrid($('#stockgrid'), list.slice(0, 300).map(stockTile));
 }
 
@@ -1508,6 +1571,27 @@ async function init() {
   S.who = ls.get('acctuser') || 'Store';
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
+  // Sort box + direction button + "Search tips", wherever the page has them (sales list and Edit stock).
+  if (window.SQ) {
+    SQ.setPrice(e => { const [id, fin] = e.key.split('|'); const m = S.ck && ckMatch({ id }, fin); const p = m && m.p[0]; return p > 0 ? p : null; });
+    const sb = $('#sortby'), sd = $('#sortdir');
+    if (sb && sd) {
+      if (!SQ.SORTS[SORT.by]) SORT.by = 'name';
+      sb.innerHTML = Object.entries(SQ.SORTS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+      sb.value = SORT.by;
+      const drawDir = () => { sd.textContent = (SORT.dir === 1 ? '▲ ' : '▼ ') + SQ.SORTS[SORT.by].dirs[SORT.dir === 1 ? 0 : 1]; };
+      drawDir();
+      const again = () => { ls.set('sortby', SORT.by); ls.set('sortdir', String(SORT.dir)); drawDir(); renderAll(); };
+      sb.addEventListener('change', () => { SORT.by = sb.value; again(); });
+      sd.addEventListener('click', () => { SORT.dir = -SORT.dir; again(); });
+    }
+    document.querySelectorAll('.tipsbtn').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      const box = a.parentElement.nextElementSibling; if (!box || !box.classList.contains('tips')) return;
+      if (!box.innerHTML) box.innerHTML = SQ.tipsHTML();
+      box.hidden = !box.hidden;
+    }));
+  }
   if (MODE === 'sell') {
     try { S.cart = JSON.parse(ls.get('cart') || '[]'); } catch (e) { S.cart = []; }
     try { S.sales = JSON.parse(ls.get('sales') || '[]'); } catch (e) { S.sales = []; }

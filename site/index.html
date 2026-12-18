@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="app.css?v=22">
+<link rel="stylesheet" href="app.css?v=23">
 </head>
 <body data-mode="sell">
 <header>
@@ -22,6 +22,7 @@
     <span class="spacer"></span>
     <a class="btn switch" href="admin.html">Switch to backend</a>
     <button type="button" id="reloadbtn" class="reload" title="Reload the app and get the latest version">↻ Reload</button>
+    <span class="appver" id="appver" title="The version of the app running right now"></span>
     <span class="status" id="sync"></span>
   </div>
 </header>
@@ -34,9 +35,13 @@
     <div class="searchwrap">
       <div>
         <div class="row">
-          <input type="search" id="q" class="big" placeholder="Type any part of a card name, e.g. vic riva" autocomplete="off" autofocus aria-label="Search cards in stock">
+          <input type="search" id="q" class="big" placeholder="Type a card name, or filters like set:trk  c:wu  mv&lt;=4  f:modern" autocomplete="off" autofocus aria-label="Search cards in stock">
+          <select id="sortby" aria-label="Sort by"></select>
+          <button type="button" id="sortdir" title="Switch the sort direction"></button>
         </div>
         <p class="note" id="sellnote">Loading inventory…</p>
+        <p class="note" style="margin-top:-4px"><a href="#" class="tipsbtn">Search tips</a></p>
+        <div class="tips" hidden></div>
         <div class="grid" id="grid" data-cart="1"></div>
       </div>
       <aside class="cart" id="cart" aria-label="Current order"></aside>
@@ -90,7 +95,8 @@
 
 <script src="config.js"></script>
 <script src="boxes.js?v=17"></script>
-<script src="app.js?v=35"></script>
+<script src="search.js?v=1"></script>
+<script src="app.js?v=36"></script>
 <script src="account.js?v=18"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
 </body>
