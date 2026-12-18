@@ -62,6 +62,12 @@ jobs:
       - name: Download and slim Card Kingdom prices
         run: node scripts/build-prices.mjs site/prices.json
 
+      # Card facts (colors, mana value, type, text, legality...) for the app's Scryfall-style search and sorting.
+      # If Scryfall can't be reached the app still publishes; the search then says its card data isn't available.
+      - name: Download and slim Scryfall card data
+        continue-on-error: true
+        run: node scripts/build-cards.mjs site/cards.json
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
