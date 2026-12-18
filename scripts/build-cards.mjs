@@ -12,6 +12,7 @@ import { createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
+import { createGunzip } from 'node:zlib';
 
 const OUT = process.argv[2] || 'site/cards.json';
 const LOCAL = process.argv[3];
@@ -22,17 +23,29 @@ const LEG = { legal: 'l', restricted: 'r', banned: 'b', not_legal: 'n' };
 const RAR = { common: 'c', uncommon: 'u', rare: 'r', mythic: 'm', special: 's', bonus: 'b' };
 const SKIP_LAYOUT = new Set(['art_series', 'vanguard', 'scheme', 'planar']);
 
+// The bulk file may be plain JSON (one card per line inside [ ]), or JSON Lines, and may be gzip-compressed (Scryfall now lists a
+// ".jsonl.gz" link). Whether it is compressed is decided from the file's first two bytes, so either way works.
+async function open(stream) {
+  const it = stream[Symbol.asyncIterator]();
+  const first = await it.next();
+  const gz = !first.done && first.value[0] === 0x1f && first.value[1] === 0x8b;
+  const all = Readable.from((async function* () { if (!first.done) yield first.value; for (;;) { const n = await it.next(); if (n.done) return; yield n.value; } })(), { objectMode: false });
+  const out = gz ? all.pipe(createGunzip()) : all;
+  out.setEncoding('utf8');
+  return out;
+}
 let input;
-if (LOCAL) input = createReadStream(LOCAL, 'utf8');
+if (LOCAL) input = await open(createReadStream(LOCAL));
 else {
   const meta = await (await fetch('https://api.scryfall.com/bulk-data', { headers: UA })).json();
   const entry = (meta.data || []).find(d => d.type === 'default_cards');
   if (!entry) throw new Error('Scryfall bulk-data list has no default_cards entry');
-  console.log('Downloading', entry.download_uri, `(${Math.round((entry.size || 0) / 1e6)} MB)`);
-  const r = await fetch(entry.download_uri, { headers: UA });
+  const uri = entry.jsonl_download_uri || entry.download_uri;
+  if (!uri) throw new Error('Scryfall default_cards entry has no download link (keys: ' + Object.keys(entry).join(',') + ')');
+  console.log('Downloading', uri, `(${Math.round((entry.compressed_size || entry.size || 0) / 1e6)} MB)`);
+  const r = await fetch(uri, { headers: UA });
   if (!r.ok) throw new Error('Scryfall returned HTTP ' + r.status);
-  input = Readable.fromWeb(r.body);
-  input.setEncoding('utf8');
+  input = await open(Readable.fromWeb(r.body));
 }
 
 const oracles = [], oracleIdx = new Map(), prints = {};
