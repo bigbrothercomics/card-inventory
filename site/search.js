@@ -56,13 +56,18 @@ const SQ = (() => {
   /* ---------- small helpers ---------- */
   const RARITY = { c: 1, common: 1, u: 2, uncommon: 2, r: 3, rare: 3, m: 4, mythic: 4, s: 5, special: 5, b: 6, bonus: 6 };
   const RLET = { c: 1, u: 2, r: 3, m: 4, s: 5, b: 6 };
-  const FORMAT_ALIAS = { std: 'standard', edh: 'commander', cmd: 'commander', pio: 'pioneer', mod: 'modern', leg: 'legacy', vin: 'vintage', pau: 'pauper', cedh: 'commander' };
+  // Exact names first, then these shortcuts, and only then "first format starting with the letters".
+  const FORMAT_ALIAS = { s: 'standard', std: 'standard', st: 'standard', m: 'modern', mod: 'modern', p: 'pauper', pau: 'pauper', pd: 'pauper',
+    c: 'commander', cmd: 'commander', edh: 'commander', cedh: 'commander', commander: 'commander', pi: 'pioneer', pio: 'pioneer', pion: 'pioneer',
+    l: 'legacy', leg: 'legacy', v: 'vintage', vin: 'vintage', h: 'historic', hist: 'historic', t: 'timeless', e: 'explorer', exp: 'explorer',
+    a: 'alchemy', alch: 'alchemy', b: 'brawl', sb: 'standardbrawl', o: 'oathbreaker', oath: 'oathbreaker', pc: 'paupercommander', pdh: 'paupercommander',
+    pen: 'penny', d: 'duel', g: 'gladiator', gl: 'gladiator', pm: 'premodern', os: 'oldschool', old: 'oldschool', f: 'future' };
   function formatIndex(v) {
     if (!data) return -1;
     v = fold(v).replace(/[^a-z]/g, '');
-    if (FORMAT_ALIAS[v]) v = FORMAT_ALIAS[v];
     let i = data.formats.indexOf(v);
-    if (i < 0 && v) i = data.formats.findIndex(f => f.startsWith(v));   // f:m = modern (first format starting with "m")
+    if (i < 0 && FORMAT_ALIAS[v]) i = data.formats.indexOf(FORMAT_ALIAS[v]);
+    if (i < 0 && v) i = data.formats.findIndex(f => f.startsWith(v));
     return i;
   }
   const cmp = (a, op, b) => op === ':' || op === '=' ? a === b : op === '!=' ? a !== b : op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b;
