@@ -169,7 +169,7 @@ function inStockMatching(q) {
       return [];
     }
     for (const e of S.inv.values()) if (e.qty > 0 && cq.test(e)) list.push(e);
-    if (cq.ignored.length) S.qinfo = { ignored: cq.ignored };
+    if (cq.ignored.length || cq.desc) S.qinfo = { ignored: cq.ignored, desc: cq.desc };
   } else {
     const toks = words(q);
     for (const e of S.inv.values()) {
@@ -190,8 +190,8 @@ function queryNote() {
   const i = S.qinfo; if (!i) return '';
   if (i.loading) return 'Loading card data for that search…';
   if (i.err) return i.err;
-  if (i.ignored) return ' Not understood (ignored): ' + i.ignored.join(', ') + '. See Search tips.';
-  return '';
+  return (i.desc ? ` Searching for cards where ${i.desc}.` : '') +
+    (i.ignored && i.ignored.length ? ` Ignored, because it makes no sense: ${i.ignored.join(', ')}. See Search tips.` : '');
 }
 const stockTile = e => ({ key: e.key, meta: metaFromStock(e), finish: e.key.split('|')[1] });
 
