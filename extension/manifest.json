@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "All Seeing Inventory for Scryfall",
+  "version": "1.3",
+  "description": "Adds Missing Cards and stock buttons for the All Seeing Inventory to Scryfall cards.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*",
+    "https://api.scryfall.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://scryfall.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "All Seeing Inventory", "default_popup": "popup.html", "default_icon": { "16": "logo.png", "48": "logo.png", "128": "logo.png" } },
+  "icons": { "16": "logo.png", "48": "logo.png", "128": "logo.png" }
+}

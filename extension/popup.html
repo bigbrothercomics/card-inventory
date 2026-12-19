@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+body{margin:0;width:280px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d1d1b;background:#fff}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e4e2dc;font-weight:700}
+header img{width:26px;height:26px}
+main{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#6b6a64}
+input{font:inherit;padding:6px 8px;border:1px solid #e4e2dc;border-radius:7px;color:#1d1d1b}
+button{font:inherit;font-weight:650;padding:8px;border-radius:8px;border:1px solid #e91d25;background:#e91d25;color:#fff;cursor:pointer}
+a{color:#e91d25}
+.saved{color:#1a7f37;font-size:12px;min-height:16px}
+details summary{cursor:pointer;font-size:12px;color:#6b6a64}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt="">All Seeing Inventory</header>
+<main>
+  <div style="font-size:12px;color:#6b6a64">Changes made on Scryfall show in History as <b>Scryfall</b>.</div>
+  <details><summary>Advanced</summary>
+    <label style="margin-top:6px">Inventory web app address<input id="api"></label>
+  </details>
+  <button id="save">Save</button>
+  <div class="saved" id="msg"></div>
+  <div style="font-size:12px">On scryfall.com every card gets <b>+ Add</b> and <b>▾</b> (all versions) in its top-left corner and <b>Missing</b> in its top-right.</div>
+  <a href="https://bigbrothercomics.github.io/card-inventory/admin.html" target="_blank">Open the back office</a>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>
